@@ -37,7 +37,7 @@ nav a.active:after{width:18px}
 .intro{position:relative;z-index:1;padding:30px 0;flex:0 0 max-content;max-width:100%}
 .identity{display:flex;align-items:center;gap:clamp(16px,1.65vw,26px);--photo:clamp(96px,8.3vw,114px)}
 .portrait{position:relative;flex:none;width:var(--photo);height:calc(var(--photo)*1.035);margin-right:34px}
-#pixelGreeting{
+#pixelGreeting,.paperSpeech{
  --bubble:#fffef8;--rim:#202339;position:absolute;z-index:2;pointer-events:none;
  left:calc(100% - 10px);bottom:max(75px,calc(var(--photo)*.82));white-space:nowrap;
  color:var(--rim);background:var(--bubble);padding:5px 9px;
@@ -47,10 +47,10 @@ nav a.active:after{width:18px}
   -2px 2px var(--rim),2px -2px var(--rim),-2px -2px var(--rim),3px 7px #3152c429;
  transform-origin:15px 100%;animation:bubble-in .16s steps(3,end) both
 }
-#pixelGreeting::before,#pixelGreeting::after{content:"";position:absolute;left:11px;top:100%}
-#pixelGreeting::before{width:14px;height:15px;background:var(--rim);clip-path:polygon(0 0,100% 0,100% 5px,10px 5px,10px 9px,6px 9px,6px 13px,0 13px)}
-#pixelGreeting::after{width:11px;height:11px;margin-left:2px;background:var(--bubble);clip-path:polygon(0 0,100% 0,100% 3px,6px 3px,6px 7px,2px 7px,2px 100%,0 100%)}
-.dark #pixelGreeting{--bubble:#20283b;--rim:#f2f5ff}
+:is(#pixelGreeting,.paperSpeech)::before,:is(#pixelGreeting,.paperSpeech)::after{content:"";position:absolute;left:var(--tail,11px);top:100%}
+:is(#pixelGreeting,.paperSpeech)::before{width:14px;height:15px;background:var(--rim);clip-path:polygon(0 0,100% 0,100% 5px,10px 5px,10px 9px,6px 9px,6px 13px,0 13px)}
+:is(#pixelGreeting,.paperSpeech)::after{width:11px;height:11px;margin-left:2px;background:var(--bubble);clip-path:polygon(0 0,100% 0,100% 3px,6px 3px,6px 7px,2px 7px,2px 100%,0 100%)}
+.dark :is(#pixelGreeting,.paperSpeech){--bubble:#20283b;--rim:#f2f5ff}
 html:lang(zh-CN) #pixelGreeting{font:600 14px/19px 'Microsoft YaHei','PingFang SC',sans-serif}
 @keyframes bubble-in{from{transform:translateY(3px) scale(.82)}to{transform:none}}
 @media(max-width:620px){#pixelGreeting{bottom:max(63px,calc(var(--photo)*.82));left:calc(100% - 8px)}}
@@ -124,6 +124,12 @@ h2{font-size:clamp(38px,3.45vw,51px);letter-spacing:-.047em;line-height:1.1}
 #papers article{scroll-snap-align:start;min-width:0}
 #papers article[data-target],#papers article[data-playing]{border-color:var(--accent)}
 #papers article[data-playing] .art svg{opacity:.32}
+#papers .art{width:100%;max-width:100%;min-height:160px}
+#papers .paperSpeech{display:none;--tail:calc(50% - 36px);left:12px;right:12px;bottom:77px;max-width:308px;margin:auto;white-space:normal;text-align:center;text-wrap:balance;font-size:12px;line-height:16px;padding:5px 7px;transform-origin:var(--tail) bottom}
+html:lang(zh-CN) #papers .paperSpeech{font:600 13px/17px 'Microsoft YaHei','PingFang SC',sans-serif}
+#papers article[data-playing] .paperSpeech{display:block}
+#papers article[data-playing] .badge{visibility:hidden}
+@media(max-width:620px){#papers .art{min-height:139px}#papers .paperSpeech{bottom:65px;--tail:calc(50% - 30px)}}
 #papers article[data-playing]:hover{transform:none}
 #papers article:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
 #papers .cardTitle button{text-align:left;line-height:1.25}
@@ -380,21 +386,25 @@ html:lang(zh-CN) .bio.compact{font-size:clamp(13px,3.8vw,16px)}
 // Research entries. Use journal metadata for published articles and arXiv metadata for preprints.
 const papers=[
  {name:'ADEPT',venue:'AAAI 2027',group:2,id:'2612.09496',key:'luo2026adept',
+ speech:['ADEPT learns how far to search the graph for each user.','ADEPT 根据每位用户的行为，决定在图上搜索多大范围。'],
  title:'ADEPT: Adaptive Dual-Path Evolution with Per-User Tuning for Graph-Based Recommendation',
  authors:'Xiaolong Luo, Bo Liu, Zihao Huang, Shichao Zhang, Jingqi Ye, Fujun Han',
  short:['How far should a recommender look for each user’s next favorite item?','为每位用户推荐时，应该从图中检索多大范围的信息？'],
  summary:['A new user and a long-time user leave very different trails. ADEPT learns how large a neighborhood to retrieve for each person. Two paths through the graph capture shared tastes and preserve individual differences. The final ranking adjusts the weight of graph, neighbor and language signals for each user.','新用户与活跃用户留下的行为记录差异很大。ADEPT 为每个人学习合适的子图规模，再通过两条图传播路径分别捕捉群体共性与个体差异。最终排序时，模型针对每位用户校准图结构、协同过滤与语义相似度三类信号。']},
  {name:'LiveOption',venue:'NeurIPS 2026',group:1,id:'2609.33470',key:'luo2026liveoption',project:'https://liveoption.github.io/',
+ speech:['We test how AI agents trade options and manage risk.','我们用期权交易来测试智能体如何制定策略、管理风险。'],
  title:'LiveOption: Evaluating LLM Agents in Structured Option Trading with Nonlinear Payoffs',
  authors:'Haochen Luo, Yifan Li, Binh Minh An, Xiaolong Luo, Zhengzhao Lai, Yuan Zhang, Chen Liu',
  short:['Can an agent get the market direction right and still lose money?','即使判断对了涨跌，交易智能体为什么还可能亏钱？'],
  summary:['An option trade can lose money even when the price moves as predicted. We tested how agents choose contracts, combine positions and manage risk in three settings. They had to hedge a portfolio, trade around an earnings release or manage options on their expiration day. We tracked invalid orders and risk exposure alongside returns.','即使价格按预期方向变动，期权交易也可能亏损。我们让智能体在组合对冲、财报事件和到期日内交易三种情境中选择合约、组合头寸并管理风险。除收益外，我们还记录无效订单和风险敞口，分析决策在哪一步出了问题。']},
  {name:'AddMart',venue:'ICLR 2027',group:1,id:'2610.25671',key:'luo2026arbitragefree',
+ speech:['AddMart maps nine option quotes to a volatility surface.','只用九条期权报价，AddMart 就能重建隐含波动率曲面。'],
  title:'Arbitrage-Free Implied Volatility Surface Reconstruction via Additive Martingales',
  authors:'Haochen Luo, Sifan Lin, Xiaolong Luo, An Binh Minh, Yuan Zhang, Chen Liu',
  short:['Can nine option quotes reveal an entire volatility surface?','能否用九条期权报价重建完整的隐含波动率曲面？'],
  summary:['Option quotes cover only a fraction of possible strikes and maturities. AddMart learns a distribution of price increments from a handful of quotes. An additive martingale then connects those increments across maturities, so the resulting surface respects static no-arbitrage conditions by construction.','市场报价只覆盖部分行权价与到期日。AddMart 从少量期权报价中学习增量分布，再用加性鞅把不同期限的分布联系起来。这样，静态无套利条件就直接体现在曲面的生成过程中。']}
  ,{name:'Health RecSys',nameCn:'健康信息推荐',venue:'Library Research 2025',venueCn:'图书馆研究 2025',group:2,
+ speech:['We review five ways to personalize health recommendations.','我们梳理了五类健康信息推荐方法，比较了它们的优势和局限。'],
  key:'zhang2025health',journal:'图书馆研究',year:2025,volume:55,issue:6,pages:'112–123',
  title:'A Review of Personalized Health Information Recommender Systems: Research Themes, Challenges, and Future Directions',
  titleCn:'个性化健康信息推荐系统研究综述：主题结构、存在问题与未来展望',
@@ -403,6 +413,7 @@ const papers=[
  short:['How can health recommendations adapt as a person’s needs change?','健康信息推荐系统如何适应用户不断变化的需求？'],
  summary:['We mapped research themes in studies indexed by Web of Science and CNKI and compared five approaches to recommending health information. We examined how these systems can adapt to changing needs, protect privacy and explain why they recommend a particular resource.','我们分析了 Web of Science 核心合集和中国知网收录的文献，梳理个性化健康信息推荐的研究主题及其演变。综述比较了协同过滤、基于内容的推荐、深度学习、知识图谱和混合推荐五类方法，讨论了如何识别变化的健康需求、保护隐私，以及如何向用户解释推荐理由。']}
  ,{name:'GNN + Transformer',venue:'Biomedical Data Science 2025',group:2,
+ speech:['I use reading patterns to recommend health articles.','我结合用户的共同偏好和阅读顺序，推荐个性化的健康信息。'],
  key:'luo2025health',journal:'Biomedical Data Science',year:2025,volume:5,issue:2,pages:'35–40',
  title:'Optimization of Health Recommendation Based on Graph Neural Network and Transformer',
  titleCn:'基于图神经网络和 Transformer 的健康推荐优化',
@@ -449,7 +460,7 @@ function language(zh){
  named('#lang',tr('切换到中文','Switch to English'));
  named('#closeBtn',tr('Close','关闭'));
  named('#prev',tr('Previous figure','上一幅图'));named('#next',tr('Next figure','下一幅图'));
- menu(false);refreshTheme();render();caption();mark();
+ menu(false);refreshTheme();render(true);caption();mark();
 }
 $('#lang').onclick=()=>{save('cn',!cn);language(!cn)};
 async function copy(value){
@@ -536,13 +547,25 @@ $('#research').addEventListener('keydown',e=>{
   track.children[i].querySelector('button').focus({preventScroll:true});
  }else goPaper(firstPaper+delta)
 });
-function render(){
+function render(languageOnly=false){
  const items=papers.map((p,k)=>({p,k})).filter(({p})=>!filter||filter===p.group);
  $('#paperCount').textContent=items.length;
  named('#paperPrev',tr('Previous paper','上一篇论文'));
  named('#paperNext',tr('Next paper','下一篇论文'));
  const actions=['adept','liveoption','addmart','review','healthnet'];
- track.innerHTML=items.map(({p,k})=>'<article data-act="'+actions[k]+'"><div class="art">'+arts[k]+'<span class="badge">'+localized(p,'venue')+'</span></div><div class="info"><h3 class="cardTitle"><button data-index="'+k+'" aria-haspopup="dialog" aria-label="'+localized(p,'title')+'">'+localized(p,'name')+'</button>'+icon('arrow')+'</h3><p>'+p.short[+cn]+'</p></div></article>').join('');
+ // Keep each current landing spot alive while switching languages.
+ if(languageOnly&&track.children.length){
+  for(const card of track.children){
+   const button=card.querySelector('.cardTitle button'),p=papers[+button.dataset.index];
+   card.querySelector('.badge').textContent=localized(p,'venue');
+   card.querySelector('.paperSpeech').textContent=p.speech[+cn];
+   card.querySelector('.info p').textContent=p.short[+cn];
+   button.textContent=localized(p,'name');
+   button.setAttribute('aria-label',localized(p,'title'))
+  }
+  return
+ }
+ track.innerHTML=items.map(({p,k})=>'<article data-act="'+actions[k]+'"><div class="art">'+arts[k]+'<span class="badge">'+localized(p,'venue')+'</span><span class="paperSpeech">'+p.speech[+cn]+'</span></div><div class="info"><h3 class="cardTitle"><button data-index="'+k+'" aria-haspopup="dialog" aria-label="'+localized(p,'title')+'">'+localized(p,'name')+'</button>'+icon('arrow')+'</h3><p>'+p.short[+cn]+'</p></div></article>').join('');
  $$('.cardTitle button').forEach(b=>b.onclick=()=>openPaper(+b.dataset.index));
  $$('#filters button').forEach((b,k)=>b.setAttribute('aria-pressed',k===filter));
  goPaper(firstPaper,true)
@@ -3062,7 +3085,7 @@ function makeExperienceArt(c){
  document.addEventListener('visibilitychange',()=>{previous=null});
  new ResizeObserver(invalidate).observe($('main'));
  recall.disabled=true;label();
- new MutationObserver(()=>{label();invalidate()}).observe(root,{attributes:true,attributeFilter:['lang']});
+ new MutationObserver(()=>{label();invalidate();if(ledge?.paper&&activity)actTime=0}).observe(root,{attributes:true,attributeFilter:['lang']});
  function tickPortrait(now){
   requestAnimationFrame(tickPortrait);
   if(mode==='team'||document.hidden||dialog.open){previous=null;return}
