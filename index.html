@@ -1452,13 +1452,18 @@ function makeCompanion(el){
  const picker=$('#world'),pet=$('#companion'),paintPet=makeCompanion(pet);
  const savedWorld=read('world');
  if(Array.from(picker.options).some(o=>o.value===savedWorld))picker.value=savedWorld;
- let lastPet=null;
- function chooseWorld(delta){
-  if(pick)release(false);
+ const worldInterval=30000;
+ let lastPet=null,worldElapsed=0,worldTick=null;
+ function chooseWorld(delta,automatic=false){
+  if(!automatic){
+   if(pick)release(false);
+   worldElapsed=0;
+   worldTick=performance.now()
+  }
   picker.selectedIndex=wrap(picker.selectedIndex+delta,picker.options.length);
-  save('world',picker.value);
+  if(!automatic)save('world',picker.value);
   labels();
-  if(width)renderLane(performance.now());
+  if(width&&!automatic)renderLane(performance.now());
   if(!reduce.matches)lane.animate([{opacity:.45},{opacity:1}],{duration:280,easing:'ease-out'})
  }
  $('#worldPrev').onclick=()=>chooseWorld(-1);
@@ -1588,7 +1593,8 @@ function makeCompanion(el){
  labels();
  new MutationObserver(labels).observe(root,{attributes:true,attributeFilter:['lang']});
  new ResizeObserver(fit).observe(lane);
- new IntersectionObserver(([e])=>{active=e.isIntersecting;previous=null}).observe(lane);
+ new IntersectionObserver(([e])=>{active=e.isIntersecting;previous=worldTick=null}).observe(lane);
+ document.addEventListener('visibilitychange',()=>{previous=worldTick=null});
  function paint(f,slot,now,dx,age,role,weather){
   const i=f.id;
   const held=pick?.lifted&&pick.f===f;
@@ -1749,7 +1755,14 @@ function makeCompanion(el){
  }
  function loop(now){
   requestAnimationFrame(loop);
-  if(!active||!width||document.hidden||dialog.open){previous=null;return}
+  if(!active||!width||document.hidden||dialog.open){previous=worldTick=null;return}
+  // Use real elapsed time even when the drawing loop limits its physics step.
+  if(!paused&&worldTick!==null)worldElapsed+=Math.max(0,now-worldTick);
+  worldTick=paused?null:now;
+  if(!paused&&!pick&&worldElapsed>=worldInterval){
+   worldElapsed%=worldInterval;
+   chooseWorld(1,true)
+  }
   if(previous!==null&&now-previous<32)return;
   const dt=previous===null?0:Math.min(140,now-previous);previous=now;
   // The camera tracks the party. Only the scenery ever wraps.
