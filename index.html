@@ -205,7 +205,7 @@ html:lang(zh-CN) .bio.compact{font-size:clamp(13px,3.8vw,16px)}
 #parade{position:relative;height:108px;isolation:isolate;overflow:clip;--pixel:2px}
 #parade button{position:absolute;bottom:0;left:0;width:54px;height:54px;border-radius:10px;cursor:grab;touch-action:none;user-select:none;transition:none;-webkit-tap-highlight-color:transparent}
 #parade[data-sort]{overflow:visible;z-index:3}
-#parade[data-sort] button{transition:transform .18s ease-out}
+#parade[data-sort] button:not(#companion){transition:transform .18s ease-out}
 #parade button[data-grab]{cursor:grabbing;transition:none}
 #parade[data-sort="moving"]::before{content:"";position:absolute;bottom:0;left:var(--slot);transform:translateX(-50%);width:calc(19 * var(--pixel));height:calc(21 * var(--pixel));border:2px dashed var(--accent);border-radius:8px;opacity:.65;background:color-mix(in srgb,var(--accent) 10%,transparent)}
 #parade canvas{position:absolute;bottom:0;image-rendering:pixelated;pointer-events:none}
@@ -1275,33 +1275,51 @@ function makeCompanion(el){
   '.khhhhhhhhhkk........',
   '..kkkkkkkkk..........']
  };
- let last='',reaction=-10000;
+ let last='',reaction=-10000,lastKind='',lastDistance=0,gait=0;
  el.onclick=()=>{reaction=performance.now();last=''};
- return (kind,x,unit,dx,seconds,distance,now,still)=>{
-  const rows=sprites[kind],step=Math.floor(distance/(unit*3))%8;
+ return (kind,x,unit,dx,seconds,distance,now,still,pace=1)=>{
+  if(lastKind&&lastKind!==kind)reaction=-10000;
+  lastKind=kind;
+  gait+=(distance-lastDistance)*pace/(unit*3);
+  lastDistance=distance;
+  const rows=sprites[kind],step=Math.floor(gait)%8;
+  const running=pace>1.32;
   const phase=still?0:Math.floor(seconds*8)%8,age=(now-reaction)/1000;
   const happy=age>=0&&age<1.05;
   const arc=Math.max(0,1-(dx/16)**2);
   const hop=Math.round(Math.max(arc*(kind==='moon'?16:12),happy&&!still?9*Math.sin(PI*age/1.05):0));
-  const key=[kind,x,unit,step,phase,hop,happy?Math.round(age*10):-1].join('|');
+  const key=[kind,Math.round(x),unit,step,phase,hop,running,happy?Math.round(age*10):-1].join('|');
   if(last===key)return;
   last=key;
-  el.style.transform='translateX('+Math.round(x-12*unit)+'px)';
+  const offset=Math.round(x-12*unit);
+  el.style.transform='translateX('+offset+'px)';
+  // Dragging the characters temporarily removes the lane's own clipping.
+  el.style.clipPath=offset<8*unit?'inset(-150% -50% 0 '+(-offset)+'px)':'';
   const pixel=(x,y,w,h,key)=>{ctx.fillStyle=colors[key];ctx.fillRect(x,y,w,h)};
   const stamp=(a,x,y)=>a.forEach((r,j)=>[...r].forEach((key,i)=>{if(key!=='.')pixel(x+i,y+j,1,1,key)}));
   ctx.clearRect(0,0,40,54);
   ctx.globalAlpha=.22;pixel(10,53,20,1,'b');ctx.globalAlpha=1;
   const slide=[0,1,2,1,0,-1,-2,-1][step],wag=[0,1,2,1,0,-1,-2,-1][phase];
   const feet=kind==='desert'?5:kind==='snow'?2:3;
-  const bottom=54-hop-feet-Number(!hop&&step%4===0);
+  const bound=running?[0,1,2,1,0,1,2,1][step]:Number(!hop&&step%4===0);
+  const bottom=54-hop-feet-bound;
   const left=20-Math.floor(rows[0].length/2),top=bottom-rows.length;
+  if(running&&!hop){
+   // Flecks of dust fall away behind the paws during the sprint.
+   for(let j=0;j<3;j++){
+    const t=(step+j*3)%8;
+    ctx.globalAlpha=(8-t)/10;
+    pixel(10-t,52-Math.round(3*Math.sin(t*.42))-j*2,2,1,j===1?'h':'g')
+   }
+   ctx.globalAlpha=1
+  }
   if(kind==='plains')stamp(['kkk..','kwwkk','.kook','..kok','...kk'],left-2,bottom-8+wag);
   if(kind==='grass')stamp(['.kk.','kwwk','kvvk','.kk.'],left-2,bottom-6+Number(wag>0));
   if(kind==='desert')stamp(['..kk','.kdk','.kk.','kk..','khk.','.k..'],left-2,bottom-5+Number(wag>0));
   if(kind==='lava')stamp(['..r....','.ror...','royor..','krrrkkk','.kmrrrk','..kkkkk'],left-3,bottom-7+Number(wag>0));
   for(const s of [-1,1]){
-   const hip=left+hips[kind][s===1?1:0],foot=hip+s*(hop?2:slide);
-   const z=54-hop-(slide*s>0&&!hop?1:0);
+   const hip=left+hips[kind][s===1?1:0],foot=hip+s*(hop?2:running?Math.round(slide*1.5):slide);
+   const z=54-hop-(running?bound:0)-(slide*s>0&&!hop?1:0);
    for(let j=bottom-1;j<z;j++){
     const u=Math.round(hip+(foot-hip)*(j-bottom+1)/(z-bottom));
     pixel(u,j,3,1,'k');
@@ -1507,6 +1525,18 @@ function makeCompanion(el){
   if(!crossing)return 115;
   const t=crossing.elapsed/crossingMs;
   return 113-126*(.55*t+.45*ease(t))
+ }
+ function companionMotion(slot){
+  if(!crossing||terrain===crossing.to)return {kind:terrain,x:slot,pace:1};
+  // Switch sprites only while both are completely beyond the left edge.
+  const t=crossing.elapsed/crossingMs,off=-15*unit;
+  if(t<.56){
+   const u=Math.min(1,t/.54);
+   return {kind:terrain,x:slot+(off-slot)*u*u,pace:1-.64*ease(u)}
+  }
+  const u=Math.max(0,(t-.58)/.42);
+  const remaining=(1-u)**2;
+  return {kind:crossing.to,x:slot-(slot-off)*remaining,pace:1+1.35*(1-ease((u-.55)/.45))}
  }
  function chooseWorld(delta,automatic=false){
   if(!automatic){
@@ -1850,9 +1880,10 @@ function makeCompanion(el){
    weather.next=incoming.draw(distance,clock/1000,dark,crossing.to);
    scenery.reveal(edge,false);incoming.reveal(edge,true)
   }
-  const companion=crossing&&petX*100/width>=edge?crossing.to:terrain;
-  if(companion!==animalWorld){animalWorld=companion;labels()}
-  paintPet(companion,petX,unit,last,clock/1000,distance,now,reduce.matches);
+  const companion=companionMotion(petX);
+  if(companion.kind!==animalWorld){animalWorld=companion.kind;labels()}
+  const rockDx=scenery.relative(companion.x,distance).dx;
+  paintPet(companion.kind,companion.x,unit,rockDx,clock/1000,distance,now,reduce.matches,companion.pace);
   friends.forEach((f,i)=>{
    const base=baseX(i);
    const {dx}=scenery.relative(base,distance);
