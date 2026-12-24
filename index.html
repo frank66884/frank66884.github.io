@@ -71,17 +71,25 @@ figcaption svg:not([viewBox]){width:15px;height:15px}
 #research,#experience{border-top:1px solid var(--rule);padding:52px 0 76px}
 h2{font-size:clamp(38px,3.45vw,51px);letter-spacing:-.047em;line-height:1.1}
 .heading,.entry,.cardTitle{justify-content:space-between}
-.heading{margin-bottom:30px}
+.heading{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:16px;margin-bottom:30px}
+#researchTitle{display:flex;align-items:flex-start;gap:10px;white-space:nowrap}
+#paperCount{display:inline-grid;place-items:center;min-width:1.8em;height:1.8em;margin-top:.06em;padding:0 .4em;font:600 15px/1 DM,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;border-radius:2em;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--bg))}
+#paperNav:not([hidden]){display:flex;gap:8px;align-items:center}
+#paperNav button{border:1px solid var(--rule);background:var(--panel);width:36px;height:36px}
+#paperNav button:disabled{opacity:.36;cursor:default;color:var(--sub)}
+#paperNav button:enabled:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#paperNav svg{width:16px;height:16px}
 #filters{gap:5px}
 #filters button{padding:7px 15px;font-size:14px;font-weight:500;color:var(--sub);border-radius:32px}
 #filters button:hover{background:var(--soft)}
 #filters button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
-#papers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-@media(min-width:1101px){
- #papers:has(article:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
- #papers:has(article:nth-child(5)) article{grid-column:span 2}
- #papers:has(article:nth-child(5)) article:nth-child(4){grid-column:2/span 2}
-}
+#papers{--per-view:4;--gap:20px;display:grid;position:relative;grid-auto-flow:column;grid-auto-columns:calc((100% + var(--gap))/var(--per-view) - var(--gap));gap:var(--gap);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:8px 0 24px;margin:-8px 0 -24px}
+#papers::-webkit-scrollbar{display:none}
+#papers article{scroll-snap-align:start;min-width:0}
+#papers article:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
+#papers .cardTitle button{text-align:left;line-height:1.25}
+#papers .cardTitle svg{flex:none}
+#papers .badge{max-width:calc(100% - 26px);line-height:1.35}
 @media(min-width:1101px){#papers .info{padding:18px 19px 22px}#papers .cardTitle{font-size:clamp(20px,1.7vw,24px)}}
 article{position:relative;background:var(--panel);border-radius:18px;overflow:hidden;border:1px solid var(--rule);transition:transform .3s,box-shadow .3s;animation:enter .38s ease backwards}
 article:hover,article:focus-within{transform:translateY(-5px);box-shadow:0 12px 32px #23356613}
@@ -128,7 +136,9 @@ html:lang(zh-CN) .bio{line-height:1.95}
 @media(max-width:1100px){
 .wrap{width:89%}.mainBtn{padding:11px 17px}
 .social{gap:17px;font-size:14px}.social a{gap:6px}
-#papers{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.info{padding:18px}.split{grid-template-columns:24% 1fr}
+#papers{--per-view:3;--gap:16px}.info{padding:18px}.split{grid-template-columns:24% 1fr}
+#filters button{padding:7px 11px;font-size:13px}
+.cardTitle{font-size:22px}
 }
 @media(max-width:940px){
 nav{gap:24px}.bar{height:68px}.wrap{width:91%}
@@ -137,7 +147,13 @@ nav{gap:24px}.bar{height:68px}.wrap{width:91%}
 figure{max-width:550px;width:100%;justify-self:center;margin:0}
 .bio{font-size:16px}.social{gap:14px;font-size:13px}.social svg{width:17px;height:17px}.social a.mainBtn{padding:10px 14px}
 #filters button{font-size:13px;padding:7px 11px}.badge{font-size:11px;top:11px;left:11px}
-#papers{gap:13px}.cardTitle{font-size:23px}.info p{font-size:14px}.info{padding:16px}
+#papers{--gap:14px}.cardTitle{font-size:21px}.info p{font-size:14px}.info{padding:16px}
+}
+@media(max-width:880px){
+#papers{--per-view:2}
+.heading{grid-template-columns:1fr auto;gap:16px 6px}
+#filters{grid-row:2;grid-column:1/-1}
+#paperNav{grid-column:2;grid-row:1}
 }
 @media(max-width:760px){
 .wrap{width:88%}.bar{height:64px;display:flex;justify-content:space-between}
@@ -149,12 +165,19 @@ h1{font-size:clamp(32px,8.6vw,36px)}
 .social{gap:clamp(10px,3.2vw,24px);font-size:clamp(12px,3.3vw,15px)}.social a{gap:5px}
 figure{width:110%;max-width:550px;justify-self:center;margin:16px 0 0}
 figcaption{font-size:13px;gap:3px;margin:0}#figText{min-width:175px}
-#research,#experience{padding:35px 0 44px}.heading{align-items:flex-start;flex-direction:column;gap:18px}.heading{margin-bottom:20px}
-#filters{gap:3px}#filters button{padding:7px 10px}#papers{grid-template-columns:100%;gap:20px}
+#research,#experience{padding:35px 0 44px}.heading{margin-bottom:20px}
+#filters{gap:3px}#filters button{padding:7px 10px}
 .info{padding:18px 21px 24px}.cardTitle{font-size:25px}.info p{font-size:15px}.badge{top:15px;left:15px;font-size:12px}
 .split{grid-template-columns:100%;gap:20px;margin-top:16px}.split h3:nth-of-type(2){margin-top:12px}
 .entry{flex-direction:column;gap:4px}.entry b{font-size:17px}.entry p{font-size:15px}
 #detail{padding:28px 22px}.meta{font-size:12px;max-width:90%}#detail h2{font-size:28px}.actions{gap:16px}.actions .mainBtn{padding:10px 16px}
+}
+@media(max-width:620px){
+#papers{--per-view:1}
+#researchTitle{font-size:clamp(24px,6.9vw,36px);gap:6px}
+#paperCount{font-size:12px;margin-top:0}
+#paperNav:not([hidden]){gap:5px}
+#paperNav button{width:32px;height:32px}
 }
 @media(max-width:680px){
 .bio{display:none}
@@ -238,9 +261,15 @@ html:lang(zh-CN) .bio.compact{font-size:clamp(13px,3.8vw,16px)}
 </section>
 <div id="parade" role="group" aria-label="Pixel friends"></div>
 <section id="research">
-<div class="heading"><h2 data-cn="精选研究">Selected Research</h2>
-<div id="filters"><button data-cn="全部" aria-pressed="true">All</button><button data-cn="智能金融" aria-pressed="false">AI for Finance</button><button data-cn="推荐系统" aria-pressed="false">Recommender Systems</button></div></div>
-<div id="papers"></div>
+<div class="heading">
+<h2 id="researchTitle"><span data-cn="精选研究">Selected Research</span><span id="paperCount" aria-live="polite" aria-atomic="true"></span></h2>
+<div id="filters"><button data-cn="全部" aria-pressed="true">All</button><button data-cn="智能金融" aria-pressed="false">AI for Finance</button><button data-cn="推荐系统" aria-pressed="false">Recommender Systems</button></div>
+<div id="paperNav" hidden>
+<button id="paperPrev" class="icon" aria-controls="papers" disabled><svg aria-hidden="true"><use href="#prev-icon"/></svg></button>
+<button id="paperNext" class="icon" aria-controls="papers"><svg aria-hidden="true"><use href="#next-icon"/></svg></button>
+</div>
+</div>
+<div id="papers" role="group" aria-labelledby="researchTitle"></div>
 </section>
 <section id="experience">
 <h2 data-cn="个人经历">Experience</h2>
@@ -374,12 +403,61 @@ function openPaper(k){
 $('#closeBtn').onclick=()=>dialog.close();
 dialog.onclick=e=>{
  if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}};
+const track=$('#papers'),backPaper=$('#paperPrev'),nextPaper=$('#paperNext');
+let firstPaper=0;
+function paperWindow(){
+ const count=track.children.length;
+ const perView=Number(getComputedStyle(track).getPropertyValue('--per-view'));
+ const step=count>1?track.children[1].offsetLeft-track.children[0].offsetLeft:track.clientWidth;
+ return {perView,step,max:Math.max(0,count-perView)}
+}
+function syncPapers(){
+ const {perView,step,max}=paperWindow();
+ if(!step)return;
+ firstPaper=Math.min(max,Math.max(0,Math.round(track.scrollLeft/step)));
+ $('#paperNav').hidden=max===0;
+ backPaper.disabled=firstPaper===0;
+ nextPaper.disabled=firstPaper===max;
+ Array.from(track.children).forEach((card,i)=>{
+  card.inert=i<firstPaper||i>=firstPaper+perView
+ })
+}
+function goPaper(index,instant=false){
+ const {max}=paperWindow();
+ const target=track.children[Math.min(max,Math.max(0,index))];
+ if(!target)return;
+ const smooth=!instant&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ track.scrollTo({left:target.offsetLeft,behavior:smooth?'smooth':'instant'});
+ syncPapers()
+}
+backPaper.onclick=()=>goPaper(firstPaper-1);
+nextPaper.onclick=()=>goPaper(firstPaper+1);
+track.addEventListener('scroll',syncPapers,{passive:true});
+new ResizeObserver(()=>goPaper(firstPaper,true)).observe(track);
+$('#research').addEventListener('keydown',e=>{
+ if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;
+ e.preventDefault();
+ const delta=e.key==='ArrowRight'?1:-1;
+ if(track.contains(e.target)){
+  const card=e.target.closest('article');
+  const i=Array.from(track.children).indexOf(card)+delta;
+  if(!track.children[i])return;
+  const {perView}=paperWindow();
+  if(i<firstPaper||i>=firstPaper+perView)goPaper(firstPaper+delta,true);
+  track.children[i].querySelector('button').focus({preventScroll:true});
+ }else goPaper(firstPaper+delta)
+});
 function render(){
- $('#papers').innerHTML=papers.map((p,k)=>filter&&filter!==p.group?'':'<article><div class="art">'+arts[k]+'<span class="badge">'+localized(p,'venue')+'</span></div><div class="info"><h3 class="cardTitle"><button data-index="'+k+'" aria-haspopup="dialog" aria-label="'+localized(p,'title')+'">'+localized(p,'name')+'</button>'+icon('arrow')+'</h3><p>'+p.short[+cn]+'</p></div></article>').join('');
+ const items=papers.map((p,k)=>({p,k})).filter(({p})=>!filter||filter===p.group);
+ $('#paperCount').textContent=items.length;
+ named('#paperPrev',tr('Previous paper','上一篇论文'));
+ named('#paperNext',tr('Next paper','下一篇论文'));
+ track.innerHTML=items.map(({p,k})=>'<article><div class="art">'+arts[k]+'<span class="badge">'+localized(p,'venue')+'</span></div><div class="info"><h3 class="cardTitle"><button data-index="'+k+'" aria-haspopup="dialog" aria-label="'+localized(p,'title')+'">'+localized(p,'name')+'</button>'+icon('arrow')+'</h3><p>'+p.short[+cn]+'</p></div></article>').join('');
  $$('.cardTitle button').forEach(b=>b.onclick=()=>openPaper(+b.dataset.index));
  $$('#filters button').forEach((b,k)=>b.setAttribute('aria-pressed',k===filter));
+ goPaper(firstPaper,true)
 }
-$$('#filters button').forEach((b,k)=>b.onclick=()=>{filter=k;render()});
+$$('#filters button').forEach((b,k)=>b.onclick=()=>{filter=k;firstPaper=0;render()});
 
 // Original vector covers. These illustrate concepts, without plotting empirical results.
 const {sin,cos,PI,exp,hypot}=Math;
