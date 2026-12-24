@@ -1277,7 +1277,7 @@ function makeCompanion(el){
  };
  let last='',reaction=-10000,lastKind='',lastDistance=0,gait=0;
  el.onclick=()=>{reaction=performance.now();last=''};
- return (kind,x,unit,dx,seconds,distance,now,still,pace=1)=>{
+ return (kind,x,unit,dx,seconds,distance,now,still,pace=1,arrival=Infinity)=>{
   if(lastKind&&lastKind!==kind)reaction=-10000;
   lastKind=kind;
   gait+=(distance-lastDistance)*pace/(unit*3);
@@ -1286,9 +1286,10 @@ function makeCompanion(el){
   const running=pace>1.32;
   const phase=still?0:Math.floor(seconds*8)%8,age=(now-reaction)/1000;
   const happy=age>=0&&age<1.05;
+  const welcome=arrival>=0&&arrival<1.45;
   const arc=Math.max(0,1-(dx/16)**2);
   const hop=Math.round(Math.max(arc*(kind==='moon'?16:12),happy&&!still?9*Math.sin(PI*age/1.05):0));
-  const key=[kind,Math.round(x),unit,step,phase,hop,running,happy?Math.round(age*10):-1].join('|');
+  const key=[kind,Math.round(x),unit,step,phase,hop,running,happy?Math.round(age*10):-1,welcome?Math.floor(arrival*24):-1].join('|');
   if(last===key)return;
   last=key;
   const offset=Math.round(x-12*unit);
@@ -1331,7 +1332,15 @@ function makeCompanion(el){
   if(kind==='snow')stamp(['..kk','kknk','knnk','.kk.'],left+1,top+8+Number(wag>=1));
   if(kind==='lava')stamp(['kkkk....','kmrrkk..','.kmrrrkk','.kmmrrrk','..kkkmkk','.....k..'],left+1,top+4+wag);
   if(kind==='moon')stamp(['.kkk','kuuk','kawk','kuuk','.kkk'],left+1,top+11);
-  if(happy)stamp(['.rr.rr.','rwrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...'],17,top-8-Math.round(age*7))
+  if(welcome||happy){
+   const t=welcome?arrival/1.45:age/1.05;
+   const cy=top-9-Math.round(10*(1-(1-t)**2));
+   ctx.globalAlpha=Math.min(1,(1-t)*3.4);
+   if(t<.09)stamp(['.r.r.','rrrrr','.rrr.','..r..'],18,cy+2);
+   else if(t<.29)stamp(['.rrr.rrr.','rwwrrrrrr','rwrrrrrrr','rrrrrrrrr','.rrrrrrr.','..rrrrr..','...rrr...','....r....'],16,cy-1);
+   else stamp(['.rr.rr.','rwrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...'],17,cy);
+   ctx.globalAlpha=1
+  }
  }
 }
 
@@ -1488,10 +1497,11 @@ function makeCompanion(el){
  const savedWorld=read('world');
  if(Array.from(picker.options).some(o=>o.value===savedWorld))picker.value=savedWorld;
  const worldInterval=30000,crossingMs=5000;
- let terrain=picker.value,animalWorld=terrain,crossing=null;
+ let terrain=picker.value,animalWorld=terrain,crossing=null,arrivalAt=-Infinity;
  let lastPet=null,worldElapsed=0,worldTick=null;
  function startCrossing(now){
   if(paused||reduce.matches||!width){
+   arrivalAt=-Infinity;
    terrain=picker.value;crossing=null;
    scenery.show(true);incoming?.show(false);
    return
@@ -1502,6 +1512,7 @@ function makeCompanion(el){
    return
   }
   if(picker.value===terrain)return;
+  arrivalAt=-Infinity;
   if(!incoming){
    incoming=makeLandscape(lane,wrap);
    incoming.resize(width,unit,baseX(4),gap)
@@ -1516,6 +1527,7 @@ function makeCompanion(el){
   if(paused)return;
   crossing.elapsed+=dt*(picker.value===crossing.to?1:7);
   if(crossing.elapsed<crossingMs)return;
+  if(terrain!==crossing.to&&picker.value===crossing.to)arrivalAt=clock;
   terrain=crossing.to;crossing=null;
   scenery.show(false);incoming.show(true);
   [scenery,incoming]=[incoming,scenery];
@@ -1684,6 +1696,11 @@ function makeCompanion(el){
  function paint(f,slot,now,dx,age,role,weather){
   const i=f.id;
   const held=pick?.lifted&&pick.f===f;
+  // Slot zero is the rear walker, even after a drag-and-drop reorder.
+  const exitTime=slot===0&&!held&&!falling&&crossing&&crossing.to!==terrain
+    ?crossing.elapsed/crossingMs:-1;
+  const farewell=exitTime>=.065&&exitTime<.535;
+  const waveFrame=farewell?Math.floor((exitTime-.065)*36)%6:-1;
   const c=f.c;
   const reaction=(now-f.trigger)/1150,clicked=reaction>=0&&reaction<1;
   const fall=role===0?age:-1;
@@ -1693,7 +1710,7 @@ function makeCompanion(el){
   const bend=reaching?ease((age-.70)/.37)*(1-ease((age-1.13)/.69)):0;
   const hopping=Math.abs(dx)<18&&!toppled;
   const walk=!toppled&&!hopping&&(!falling||(helper&&!reaching));
-  const greeting=clicked||(!falling&&!hopping&&wrap(clock/1000+i*3.7,17)>15.95);
+  const greeting=!farewell&&(clicked||(!falling&&!hopping&&wrap(clock/1000+i*3.7,17)>15.95));
   const frame=walk?Math.floor((helper?age*14:distance/(3.25*unit))+i*1.3)%8:0;
   const stride=[0,1,2,1,0,-1,-2,-1][frame];
   const skip=hopping?1-(dx/18)**2:0;
@@ -1703,7 +1720,7 @@ function makeCompanion(el){
   const wave=greeting?Math.floor((clicked?now:clock)/125+i)%2:0;
   const dark=root.classList.contains('dark');
   const open=weather.next?Math.round(umbrellaFrame(weather,slot,fall)*(1-weather.mix)+umbrellaFrame(weather.next,slot,fall)*weather.mix):umbrellaFrame(weather,slot,fall);
-  const key=[open,frame,hop,blink,wave,greeting,walk,dark,hopping&&skip>.5,role,age<0?-1:Math.floor(age*24)].join(',');
+  const key=[open,frame,hop,blink,wave,waveFrame,greeting,walk,dark,hopping&&skip>.5,role,age<0?-1:Math.floor(age*24)].join(',');
   if(!held&&!clicked&&key===f.lastFrame)return;
   f.lastFrame=held||clicked?null:key;
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,40,54);
@@ -1776,10 +1793,13 @@ function makeCompanion(el){
   stamp(['.KKKKKKKK.','KhhhhhhhhK','KshhhhhhhK','KshhWWwhhK','KsshhhhssK','.KKKKKKKK.'],11,y-1,{h:f.coat,s:f.shade,w:f.collar});
   px(12,y,8,1,f.collar);px(17,y+1,2,1,f.collar);
   const arm=(x,z)=>stamp(['.KK.','KhhK','KCCK','.KK.'],x,z,{h:f.coat});
-  arm(open&&back?9:9-stride,y+1-wave);
+  if(!farewell)arm(open&&back?9:9-stride,y+1-wave);
   if(!greeting)arm(open&&!back?20:19+stride,y+1);
   else{arm(21+wave,y);stamp(['.KK.','KWWK','KCCK','.KK.'],22+wave,y-2-wave)}
-  let headY=y-f.head.length;
+  // Only turn the head. The walking cycle and the hand carrying the umbrella continue.
+  c.save();
+  if(farewell){c.translate(31,0);c.scale(-1,1)}
+  const headY=y-f.head.length;
   stamp(f.head,16-Math.floor(f.head[0].length/2),headY);
   if(i===0&&walk&&stride>0){
    c.clearRect(7,headY,18,1);px(10,headY+1,3,1,'K');px(18,headY+1,3,1,'K')
@@ -1790,6 +1810,22 @@ function makeCompanion(el){
     px(x,headY+offset,2,i===1?3:2,skin);
     px(x,headY+offset+1,2,1,i===1?'T':'K')
    }
+  }
+  c.restore();
+  if(farewell){
+   const palmX=[6,4,3,4,6,7][waveFrame];
+   const palmY=y-[6,5,3,5,6,7][waveFrame];
+   const sleeve=(x,v)=>stamp(['.KK.','KhhK','KhhK','.KK.'],x,v,{h:f.coat});
+   sleeve(9,y);sleeve(7,y-1);
+   for(let j=0;j<4;j++){
+    const x=Math.round(7+(palmX-7)*j/3);
+    const v=Math.round(y-1+(palmY-y+3)*j/3);
+    sleeve(x,v)
+   }
+   stamp(['.KKK.','KWWWK','KWWWK','KCCCK','.KKK.'],palmX-1,palmY-2);
+   const accent=dark?'y':'O';
+   px(palmX-2,palmY-4,1,2,accent);
+   px(palmX-4,palmY-2,2,1,accent)
   }
   if(i===3&&!reaching&&!toppled&&!open){
    const h=y-5-wave;
@@ -1883,7 +1919,7 @@ function makeCompanion(el){
   const companion=companionMotion(petX);
   if(companion.kind!==animalWorld){animalWorld=companion.kind;labels()}
   const rockDx=scenery.relative(companion.x,distance).dx;
-  paintPet(companion.kind,companion.x,unit,rockDx,clock/1000,distance,now,reduce.matches,companion.pace);
+  paintPet(companion.kind,companion.x,unit,rockDx,clock/1000,distance,now,reduce.matches,companion.pace,(clock-arrivalAt)/1000);
   friends.forEach((f,i)=>{
    const base=baseX(i);
    const {dx}=scenery.relative(base,distance);
