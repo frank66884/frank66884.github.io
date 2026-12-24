@@ -37,7 +37,7 @@ nav a.active:after{width:18px}
 .intro{position:relative;z-index:1;padding:30px 0;flex:0 0 max-content;max-width:100%}
 .identity{display:flex;align-items:center;gap:clamp(16px,1.65vw,26px);--photo:clamp(96px,8.3vw,114px)}
 .portrait{position:relative;flex:none;width:var(--photo);height:calc(var(--photo)*1.035);margin-right:34px}
-#pixelGreeting,.paperSpeech{
+#pixelGreeting,.paperSpeech,.entrySpeech{
  --bubble:#fffef8;--rim:#202339;position:absolute;z-index:2;pointer-events:none;
  left:calc(100% - 10px);bottom:max(75px,calc(var(--photo)*.82));white-space:nowrap;
  color:var(--rim);background:var(--bubble);padding:5px 9px;
@@ -47,10 +47,10 @@ nav a.active:after{width:18px}
   -2px 2px var(--rim),2px -2px var(--rim),-2px -2px var(--rim),3px 7px #3152c429;
  transform-origin:15px 100%;animation:bubble-in .16s steps(3,end) both
 }
-:is(#pixelGreeting,.paperSpeech)::before,:is(#pixelGreeting,.paperSpeech)::after{content:"";position:absolute;left:var(--tail,11px);top:100%}
-:is(#pixelGreeting,.paperSpeech)::before{width:14px;height:15px;background:var(--rim);clip-path:polygon(0 0,100% 0,100% 5px,10px 5px,10px 9px,6px 9px,6px 13px,0 13px)}
-:is(#pixelGreeting,.paperSpeech)::after{width:11px;height:11px;margin-left:2px;background:var(--bubble);clip-path:polygon(0 0,100% 0,100% 3px,6px 3px,6px 7px,2px 7px,2px 100%,0 100%)}
-.dark :is(#pixelGreeting,.paperSpeech){--bubble:#20283b;--rim:#f2f5ff}
+:is(#pixelGreeting,.paperSpeech,.entrySpeech)::before,:is(#pixelGreeting,.paperSpeech,.entrySpeech)::after{content:"";position:absolute;left:var(--tail,11px);top:100%}
+:is(#pixelGreeting,.paperSpeech,.entrySpeech)::before{width:14px;height:15px;background:var(--rim);clip-path:polygon(0 0,100% 0,100% 5px,10px 5px,10px 9px,6px 9px,6px 13px,0 13px)}
+:is(#pixelGreeting,.paperSpeech,.entrySpeech)::after{width:11px;height:11px;margin-left:2px;background:var(--bubble);clip-path:polygon(0 0,100% 0,100% 3px,6px 3px,6px 7px,2px 7px,2px 100%,0 100%)}
+.dark :is(#pixelGreeting,.paperSpeech,.entrySpeech){--bubble:#20283b;--rim:#f2f5ff}
 html:lang(zh-CN) #pixelGreeting{font:600 14px/19px 'Microsoft YaHei','PingFang SC',sans-serif}
 @keyframes bubble-in{from{transform:translateY(3px) scale(.82)}to{transform:none}}
 @media(max-width:620px){#pixelGreeting{bottom:max(63px,calc(var(--photo)*.82));left:calc(100% - 8px)}}
@@ -159,6 +159,13 @@ article:hover .cardTitle svg{transform:translate(3px,-3px);color:var(--accent)}
 .activity-pad canvas{width:42px;height:35px;pointer-events:none;image-rendering:pixelated;transition:transform .22s}
 .activity-pad:hover canvas,.activity-pad:focus-visible canvas{transform:translateY(-3px) scale(1.1)}
 .entry[data-playing] .activity-pad canvas{visibility:hidden}
+.entrySpeech{
+ display:none;grid-column:2/3;grid-row:1/2;left:auto;right:-116px;bottom:calc(50% + 51px);
+ --tail:22px;width:232px;white-space:normal;text-align:center;text-wrap:balance;
+ font-size:12px;line-height:16px;padding:5px 8px;transform-origin:var(--tail) bottom
+}
+.entry[data-playing] .entrySpeech{display:block}
+html:lang(zh-CN) .entrySpeech{font:600 13px/17px 'Microsoft YaHei','PingFang SC',sans-serif}
 .entry+.entry{margin-top:22px;padding-top:22px;border-top:1px solid var(--rule)}
 .entry b{font-size:19px;letter-spacing:-.02em;font-weight:620}
 .entry p,.entry time{color:var(--sub);margin-top:3px}
@@ -223,10 +230,15 @@ figcaption{font-size:13px;gap:3px;margin:0}#figText{min-width:175px}
 .split{grid-template-columns:100%;gap:20px;margin-top:16px}.split h3:nth-of-type(2){margin-top:12px}
 .entry{grid-template-columns:minmax(0,1fr) 116px;gap:4px 8px}.entry b{font-size:17px}.entry p{font-size:15px}
 .entry time{grid-column:1;grid-row:2;text-align:left}.activity-pad{grid-column:2;grid-row:1/3}
+.entry{padding-top:44px}
+.entry+.entry{margin-top:32px;padding-top:34px}
+.entrySpeech{grid-row:1/3;right:6px;bottom:calc(100% + 11px);--tail:calc(100% - 88px)}
+.activity-pad{align-self:start}
 #detail{padding:28px 22px}.meta{font-size:12px;max-width:90%}#detail h2{font-size:28px}.actions{gap:16px}.actions .mainBtn{padding:10px 16px}
 }
 @media(max-width:620px){
 .entry{grid-template-columns:minmax(0,1fr) 90px}.activity-pad{width:90px;height:64px}
+.entrySpeech{--tail:calc(100% - 69px)}
 #papers{--per-view:1}
 #researchTitle{font-size:clamp(24px,6.9vw,36px);gap:6px}
 #paperCount{font-size:12px;margin-top:0}
@@ -2517,6 +2529,13 @@ function makeExperienceArt(c){
   zhipu:['Label training data','标注训练数据'],
   niq:['Present a business dashboard','演示商业分析图表']
  };
+ const lines={
+  mphil:['One paper later, I have ten tabs open!','说好只读一篇，怎么开了十个标签页？'],
+  bachelor:['My cap’s off to grad school without me!','学士帽先飞去读研了，等等我！'],
+  jd:['Can that arm fetch my coffee too?','机械臂同学，顺便帮我拿杯咖啡呗！'],
+  zhipu:['My turn to grade the AI’s homework!','今天轮到我给大模型批作业啦！'],
+  niq:['One more sale and I’ll need a ladder!','销量再涨一点，我就得搬梯子看图啦！']
+ };
  const helloMs=1550,leanMs=3000;
  // Negative time is the opening wave. The three-second lean starts at zero.
  let activity=null,actTime=0,homeTime=reduce.matches?0:-helloMs,energyUsed=0,rest=0;
@@ -2722,6 +2741,7 @@ function makeExperienceArt(c){
   recall.setAttribute('aria-label',recall.title||tr('Xiaolong Luo’s portrait','罗晓龙的头像'));
   for(const entry of entries){
    const pad=entry.querySelector('.activity-pad');
+   entry.querySelector('.entrySpeech').textContent=lines[entry.dataset.act][+cn];
    pad.title=titles[entry.dataset.act][+cn];pad.setAttribute('aria-label',entry.querySelector('b').textContent+' · '+pad.title)
   }
  }
@@ -2739,7 +2759,8 @@ function makeExperienceArt(c){
  function visit(entry){
   if(grab)return;
   const pad=entry.querySelector('.activity-pad,.art'),bounds=pad.getBoundingClientRect();
-  if(bounds.top<$('header').getBoundingClientRect().bottom+4||bounds.bottom>innerHeight-2)
+  const margin=entry.matches('.entry')?76:4;
+  if(bounds.top<$('header').getBoundingClientRect().bottom+margin||bounds.bottom>innerHeight-2)
    pad.scrollIntoView({block:'center',behavior:'instant'});
   const from=button.getBoundingClientRect();
   x=from.x+from.width/2;y=from.bottom;
@@ -2749,6 +2770,8 @@ function makeExperienceArt(c){
  }
  for(const entry of entries){
   const pad=document.createElement('button'),icon=document.createElement('canvas');
+  const bubble=document.createElement('span');
+  bubble.className='entrySpeech';entry.append(bubble);
   pad.type='button';pad.className='activity-pad';icon.width=44;icon.height=36;
   icon.setAttribute('aria-hidden','true');pad.append(icon);entry.append(pad);
   makeExperienceArt(icon.getContext('2d')).symbol(entry.dataset.act);
@@ -2827,7 +2850,7 @@ function makeExperienceArt(c){
     platform(el,r.left+half(),r.left+r.width*.24,r.top-2)
    }else if(el.matches('.entry')){
     const pad=el.querySelector('.activity-pad').getBoundingClientRect();
-    if(pad.top>=$('header').getBoundingClientRect().bottom&&pad.bottom<innerHeight){
+    if(pad.top>=$('header').getBoundingClientRect().bottom+66&&pad.bottom<innerHeight){
      const anchor=pad.left+pad.width/2-boxW*24/38;
      platforms.push({id:el,act:el.dataset.act,a:pad.left,b:pad.right,anchor,y:pad.bottom-2})
     }
@@ -3085,7 +3108,7 @@ function makeExperienceArt(c){
  document.addEventListener('visibilitychange',()=>{previous=null});
  new ResizeObserver(invalidate).observe($('main'));
  recall.disabled=true;label();
- new MutationObserver(()=>{label();invalidate();if(ledge?.paper&&activity)actTime=0}).observe(root,{attributes:true,attributeFilter:['lang']});
+ new MutationObserver(()=>{label();invalidate();if(activity)actTime=0}).observe(root,{attributes:true,attributeFilter:['lang']});
  function tickPortrait(now){
   requestAnimationFrame(tickPortrait);
   if(mode==='team'||document.hidden||dialog.open){previous=null;return}
