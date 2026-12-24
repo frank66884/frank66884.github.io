@@ -209,7 +209,8 @@ html:lang(zh-CN) .bio.compact{font-size:clamp(13px,3.8vw,16px)}
 #parade button[data-grab]{cursor:grabbing;transition:none}
 #parade[data-sort="moving"]::before{content:"";position:absolute;bottom:0;left:var(--slot);transform:translateX(-50%);width:calc(19 * var(--pixel));height:calc(21 * var(--pixel));border:2px dashed var(--accent);border-radius:8px;opacity:.65;background:color-mix(in srgb,var(--accent) 10%,transparent)}
 #parade canvas{position:absolute;bottom:0;image-rendering:pixelated;pointer-events:none}
-#parade>canvas{left:0;width:100%;height:100%}
+#parade>canvas{left:0;width:100%;height:100%;z-index:-1}
+#parade>canvas[hidden]{display:none}
 #parade button canvas{left:50%;transform:translateX(-50%);width:calc(var(--pixel)*40);height:calc(var(--pixel)*54)}
 #parade #companion{width:calc(var(--pixel)*24);height:calc(var(--pixel)*24);z-index:1;cursor:pointer;touch-action:manipulation}
 @media(max-width:760px){
@@ -894,11 +895,27 @@ function makeRegionArt(rect,stamp,noise,wrap){
 
 // Three depth planes. All scenery uses the same pixel grid as the walkers.
 function makeLandscape(lane,wrap){
- const layers=['sky','road','rain'].map(name=>{
+ const planes=['sky','road','rain'].map(name=>{
   const el=document.createElement('canvas');
   el.setAttribute('aria-hidden','true');el.className=name;lane.append(el);
-  return el.getContext('2d',{willReadFrequently:true})
+  return el
  });
+ const layers=planes.map(el=>el.getContext('2d',{willReadFrequently:true}));
+ // The two banks use identical ground coordinates. Only their scenery is masked.
+ function reveal(edge,entering){
+  planes.forEach((el,i)=>{
+   const x=edge+[ -4,0,2 ][i],feather=[8,4,8][i];
+   const a=entering?'transparent':'black',b=entering?'black':'transparent';
+   const mask='linear-gradient(to right,'+a+' '+(x-feather)+'%,'+b+' '+(x+feather)+'%)';
+   el.style.maskImage=mask;el.style.webkitMaskImage=mask;
+  })
+ }
+ function show(visible){
+  for(const el of planes){
+   el.hidden=!visible;
+   el.style.maskImage=el.style.webkitMaskImage=''
+  }
+ }
  const [sky,road,rain]=layers;
  let lastRegion;
  let w,h,unit,period,rockStart,small,c,lastGround=-1,lastSky=-1,lastRain=-1,oldTheme;
@@ -1162,7 +1179,7 @@ function makeLandscape(lane,wrap){
   const index=Math.round(p/period);
   return {index,dx:p-index*period}
  }
- return {resize,draw,relative}
+ return {resize,draw,relative,reveal,show}
 }
 
 // Small original sprites facing the direction of travel. The last row meets the feet.
@@ -1448,12 +1465,49 @@ function makeCompanion(el){
   if(open>5){px(cx-7,top+3,3,1,'W');px(cx-8,top+4,1,1,'W')}
  }
  const wrap=(a,n)=>((a%n)+n)%n;
- const scenery=makeLandscape(lane,wrap);
+ let scenery=makeLandscape(lane,wrap),incoming=null;
  const picker=$('#world'),pet=$('#companion'),paintPet=makeCompanion(pet);
  const savedWorld=read('world');
  if(Array.from(picker.options).some(o=>o.value===savedWorld))picker.value=savedWorld;
- const worldInterval=30000;
+ const worldInterval=30000,crossingMs=5000;
+ let terrain=picker.value,animalWorld=terrain,crossing=null;
  let lastPet=null,worldElapsed=0,worldTick=null;
+ function startCrossing(now){
+  if(paused||reduce.matches||!width){
+   terrain=picker.value;crossing=null;
+   scenery.show(true);incoming?.show(false);
+   return
+  }
+  if(crossing){
+   // Rapid clicks keep the current panorama moving, then take the latest selection.
+   if(crossing.elapsed<350)crossing.to=picker.value;
+   return
+  }
+  if(picker.value===terrain)return;
+  if(!incoming){
+   incoming=makeLandscape(lane,wrap);
+   incoming.resize(width,unit,baseX(4),gap)
+  }
+  incoming.show(true);
+  crossing={to:picker.value,elapsed:0,tick:now}
+ }
+ function updateCrossing(now){
+  if(!crossing)return;
+  const dt=crossing.tick===null?0:Math.max(0,now-crossing.tick);
+  crossing.tick=paused?null:now;
+  if(paused)return;
+  crossing.elapsed+=dt*(picker.value===crossing.to?1:7);
+  if(crossing.elapsed<crossingMs)return;
+  terrain=crossing.to;crossing=null;
+  scenery.show(false);incoming.show(true);
+  [scenery,incoming]=[incoming,scenery];
+  if(picker.value!==terrain)startCrossing(now)
+ }
+ function boundary(){
+  if(!crossing)return 115;
+  const t=crossing.elapsed/crossingMs;
+  return 113-126*(.55*t+.45*ease(t))
+ }
  function chooseWorld(delta,automatic=false){
   if(!automatic){
    if(pick)release(false);
@@ -1462,9 +1516,9 @@ function makeCompanion(el){
   }
   picker.selectedIndex=wrap(picker.selectedIndex+delta,picker.options.length);
   if(!automatic)save('world',picker.value);
-  labels();
-  if(width&&!automatic)renderLane(performance.now());
-  if(!reduce.matches)lane.animate([{opacity:.45},{opacity:1}],{duration:280,easing:'ease-out'})
+  const now=performance.now();
+  startCrossing(now);
+  if(width&&!automatic)renderLane(now)
  }
  $('#worldPrev').onclick=()=>chooseWorld(-1);
  $('#worldNext').onclick=()=>chooseWorld(1);
@@ -1488,12 +1542,13 @@ function makeCompanion(el){
   unit=hit===44?1.5:2;
   gap=Math.max(hit,Math.min(74,Math.floor((width-hit)*.164)));
   scenery.resize(width,unit,baseX(4),gap);
+  incoming?.resize(width,unit,baseX(4),gap);
   falling=null;lastPet=null;friends.forEach(f=>{f.dx=null;f.el.style.zIndex='0'});
   renderLane(performance.now())
  }
  function labels(){
   lane.setAttribute('aria-label',tr('Pixel friends','像素小队'));
-  const animal=picker.options[picker.selectedIndex].textContent.split(' · ').pop();
+  const animal=Array.from(picker.options).find(o=>o.value===animalWorld).textContent.split(' · ').pop();
   picker.setAttribute('aria-label',tr('Choose scenery','切换场景'));
   $('#worldPrev').setAttribute('aria-label',tr('Previous scene','上一个场景'));
   $('#worldNext').setAttribute('aria-label',tr('Next scene','下一个场景'));
@@ -1593,8 +1648,9 @@ function makeCompanion(el){
  labels();
  new MutationObserver(labels).observe(root,{attributes:true,attributeFilter:['lang']});
  new ResizeObserver(fit).observe(lane);
- new IntersectionObserver(([e])=>{active=e.isIntersecting;previous=worldTick=null}).observe(lane);
- document.addEventListener('visibilitychange',()=>{previous=worldTick=null});
+ function resetTicks(){previous=worldTick=null;if(crossing)crossing.tick=null}
+ new IntersectionObserver(([e])=>{active=e.isIntersecting;resetTicks()}).observe(lane);
+ document.addEventListener('visibilitychange',resetTicks);
  function paint(f,slot,now,dx,age,role,weather){
   const i=f.id;
   const held=pick?.lifted&&pick.f===f;
@@ -1616,7 +1672,7 @@ function makeCompanion(el){
   const blink=toppled||(walk&&wrap(clock+812*i,3630)<125);
   const wave=greeting?Math.floor((clicked?now:clock)/125+i)%2:0;
   const dark=root.classList.contains('dark');
-  const open=umbrellaFrame(weather,slot,fall);
+  const open=weather.next?Math.round(umbrellaFrame(weather,slot,fall)*(1-weather.mix)+umbrellaFrame(weather.next,slot,fall)*weather.mix):umbrellaFrame(weather,slot,fall);
   const key=[open,frame,hop,blink,wave,greeting,walk,dark,hopping&&skip>.5,role,age<0?-1:Math.floor(age*24)].join(',');
   if(!held&&!clicked&&key===f.lastFrame)return;
   f.lastFrame=held||clicked?null:key;
@@ -1755,7 +1811,7 @@ function makeCompanion(el){
  }
  function loop(now){
   requestAnimationFrame(loop);
-  if(!active||!width||document.hidden||dialog.open){previous=worldTick=null;return}
+  if(!active||!width||document.hidden||dialog.open){resetTicks();return}
   // Use real elapsed time even when the drawing loop limits its physics step.
   if(!paused&&worldTick!==null)worldElapsed+=Math.max(0,now-worldTick);
   worldTick=paused?null:now;
@@ -1765,11 +1821,14 @@ function makeCompanion(el){
   }
   if(previous!==null&&now-previous<32)return;
   const dt=previous===null?0:Math.min(140,now-previous);previous=now;
+  updateCrossing(now);
   // The camera tracks the party. Only the scenery ever wraps.
   if(!paused){
    clock+=dt;
    const speed=Math.min(36,Math.max(26,width*.035));
-   distance+=dt*.001*unit*(falling?2.4:picker.value==='moon'?speed*.72:speed)
+   const blend=crossing?ease((65-boundary())/30):0;
+   const gravity=(terrain==='moon'?1-blend:0)+(crossing?.to==='moon'?blend:0);
+   distance+=dt*.001*unit*(falling?2.4:speed*(1-.28*gravity))
   }
   renderLane(now)
  }
@@ -1778,15 +1837,22 @@ function makeCompanion(el){
   // The animal follows the rear slot independently of character order.
   const petX=baseX(0)-Math.round(.94*gap);
   const last=scenery.relative(petX,distance).dx;
-  if(!paused&&!pick&&!falling&&clock>=nextFall&&lastPet!==null&&lastPet<22&&last>=22){
+  if(!paused&&!pick&&!crossing&&!falling&&clock>=nextFall&&lastPet!==null&&lastPet<22&&last>=22){
    falling={at:clock,i:turn};nextFall=clock+fallCooldownMs;turn=(turn+4)%friends.length
   }
   lastPet=last;
   const age=falling?(clock-falling.at)/1000:-1;
   const close=ease((age-.30)/.55)*(1-ease((age-2.02)/.54));
   const lag=age<0?0:Math.max(0,age-.18)*2.4*(1-ease((age-1.85)/.80));
-  const weather=scenery.draw(distance,clock/1000,root.classList.contains('dark'),picker.value);
-  paintPet(picker.value,petX,unit,last,clock/1000,distance,now,reduce.matches);
+  const dark=root.classList.contains('dark'),edge=boundary();
+  const weather=scenery.draw(distance,clock/1000,dark,terrain);
+  if(crossing){
+   weather.next=incoming.draw(distance,clock/1000,dark,crossing.to);
+   scenery.reveal(edge,false);incoming.reveal(edge,true)
+  }
+  const companion=crossing&&petX*100/width>=edge?crossing.to:terrain;
+  if(companion!==animalWorld){animalWorld=companion;labels()}
+  paintPet(companion,petX,unit,last,clock/1000,distance,now,reduce.matches);
   friends.forEach((f,i)=>{
    const base=baseX(i);
    const {dx}=scenery.relative(base,distance);
@@ -1799,6 +1865,7 @@ function makeCompanion(el){
    f.el.style.zIndex=held?'4':approaching?'2':role===0?'1':'0';
    if(held){f.el.style.transform='translate('+pick.x+'px,-'+pick.rise+'px)';f.x=null}
    else if(f.x!==x){f.el.style.transform='translateX('+x+'px)';f.x=x}
+   if(crossing)weather.mix=ease(((x+hit/2)*100/width-edge+6)/16);
    paint(f,i,now,dx+shift/unit,age,role,weather)
   });
  }
