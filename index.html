@@ -1652,6 +1652,14 @@ const luoParade=(()=>{
  let falling=null,turn=2,nextFall=firstFallMs;
  let pick=null,settleTimer,petDrag=null,rider=null,petSlot=0,petPosition=0;
  let napRider=false,seatHeight=0;
+ let salute=null;
+ function waveAt(kind,clientX){
+  if(reduce.matches||!width||!active)return;
+  // When joining by drag, the button can still be moving toward its final slot.
+  const at=clientX==null?baseX(friends.indexOf(guest)):clientX-lane.getBoundingClientRect().left;
+  salute={kind,at:at/width,start:clock};
+  nextFall=Math.max(nextFall,clock+2300)
+ }
  function ease(t){
   const a=Math.max(0,Math.min(1,t));
   return a*a*(3-2*a)
@@ -1871,7 +1879,13 @@ const luoParade=(()=>{
   const exitTime=slot===0&&!held&&!falling&&crossing&&crossing.to!==terrain
     ?crossing.elapsed/crossingMs:-1;
   const farewell=exitTime>=.065&&exitTime<.535;
-  const waveFrame=farewell?Math.floor((exitTime-.065)*36)%6:-1;
+  // Start with the walkers nearest the visitor. Hands and heads turn; feet keep moving.
+  const waveAge=salute?clock-salute.start-Math.min(390,Math.round(Math.abs(baseX(slot)-salute.at*width)/gap)*72):-1;
+  const welcoming=salute?.kind==='welcome';
+  const saluting=i!==5&&!held&&!falling&&waveAge>=0&&waveAge<(welcoming?1710:1910);
+  const leftWave=saluting?baseX(slot)>=salute.at*width:farewell;
+  const rightWave=saluting&&!leftWave;
+  const waveFrame=saluting?Math.floor(waveAge/(welcoming?94:106))%6:farewell?Math.floor((exitTime-.065)*36)%6:-1;
   const c=f.c;
   const reaction=(now-f.trigger)/1150,clicked=reaction>=0&&reaction<1;
   const fall=role===0?age:-1;
@@ -1880,21 +1894,26 @@ const luoParade=(()=>{
   const toppled=fall>=0&&fall<1.81;
   const bend=reaching?ease((age-.70)/.37)*(1-ease((age-1.13)/.69)):0;
   const hopping=Math.abs(dx)<18&&!toppled&&!mounted;
-  const rocket=i===5&&hopping&&!reduce.matches;
-  const thrust=rocket?Math.floor(clock/74)%4:0;
-  const walk=!mounted&&!toppled&&!hopping&&(!falling||(helper&&!reaching));
-  const greeting=!farewell&&(clicked||(!falling&&!hopping&&wrap(clock/1000+i*3.7,17)>15.95));
+  const leading=i===5&&slot===friends.length-1&&!held&&!mounted;
+  const rocket=leading||(i===5&&hopping&&!reduce.matches);
+  const thrust=rocket&&!reduce.matches?Math.floor(clock/74)%4:0;
+  const walk=!rocket&&!mounted&&!toppled&&!hopping&&(!falling||(helper&&!reaching));
+  const greeting=!saluting&&!farewell&&(clicked||(!falling&&!hopping&&wrap(clock/1000+i*3.7,17)>15.95));
   const frame=walk?Math.floor((helper?age*14:distance/(3.25*unit))+i*1.3)%8:0;
   const stride=[0,1,2,1,0,-1,-2,-1][frame];
   const skip=hopping?1-(dx/18)**2:0;
-  const hop=mounted?0:Math.max(Math.round(13*skip),clicked&&!reduce.matches?Math.round(5*sin(PI*reaction)):0);
-  if(i===5)f.el.style.height=(hit+hop*unit)+'px';
+  const cruise=reduce.matches?10:Math.round(10+1.5*sin(clock*.0042));
+  const hop=mounted?0:leading?Math.max(cruise,Math.round(12*skip)):Math.max(Math.round(13*skip),clicked&&!reduce.matches?Math.round(5*sin(PI*reaction)):0);
+  if(i===5){
+   f.el.style.height=(hit+(hop+(rocket?6:0))*unit)+'px';
+   if(rocket)f.el.dataset.flying='';else delete f.el.dataset.flying
+  }
   const bounce=walk&&(frame===0||frame===4)?1:0;
   const blink=toppled||(walk&&wrap(clock+812*i,3630)<125);
   const wave=greeting?Math.floor((clicked?now:clock)/125+i)%2:0;
   const dark=root.classList.contains('dark');
   const open=weather.next?Math.round(umbrellaFrame(weather,slot,fall)*(1-weather.mix)+umbrellaFrame(weather.next,slot,fall)*weather.mix):umbrellaFrame(weather,slot,fall);
-  const key=[mounted,rocket,thrust,open,frame,hop,blink,wave,waveFrame,greeting,walk,dark,hopping&&skip>.5,role,age<0?-1:Math.floor(age*24)].join(',');
+  const key=[mounted,rocket,thrust,open,frame,hop,blink,wave,waveFrame,leftWave,rightWave,welcoming,greeting,walk,dark,hopping&&skip>.5,role,age<0?-1:Math.floor(age*24)].join(',');
   if(!held&&!clicked&&key===f.lastFrame)return;
   f.lastFrame=held||clicked?null:key;
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,40,54);
@@ -1944,7 +1963,7 @@ const luoParade=(()=>{
   }
   if(!mounted){c.globalAlpha=.16;px(9+Math.floor(hop/3),39,15-2*Math.floor(hop/3),1,dark?'W':'K');c.globalAlpha=1}
   const rim=y-f.head.length-2+Math.round(bend*3);
-  const back=helper||greeting;
+  const back=helper||greeting||rightWave;
   if(open)drawUmbrella(px,i,open,rim,back,bend);
   c.save();
   if(toppled){
@@ -1977,12 +1996,12 @@ const luoParade=(()=>{
    px(22,y+3,3,1,'H');px(24,y+4,1,2,'H')
   }
   const arm=(x,z)=>stamp(['.KK.','KhhK','KCCK','.KK.'],x,z,{h:f.coat});
-  if(!farewell)arm(open&&back?9:9-stride,y+1-wave);
-  if(!greeting)arm(open&&!back?20:19+stride,y+1);
-  else{arm(21+wave,y);stamp(['.KK.','KWWK','KCCK','.KK.'],22+wave,y-2-wave)}
+  if(!leftWave)arm(open&&back?9:9-stride,y+1-wave);
+  if(greeting){arm(21+wave,y);stamp(['.KK.','KWWK','KCCK','.KK.'],22+wave,y-2-wave)}
+  else if(!rightWave)arm(open&&!back?20:19+stride,y+1);
   // Only turn the head. The walking cycle and the hand carrying the umbrella continue.
   c.save();
-  if(farewell){c.translate(31,0);c.scale(-1,1)}
+  if(leftWave){c.translate(31,0);c.scale(-1,1)}
   const headY=y-f.head.length;
   stamp(f.head,16-Math.floor(f.head[0].length/2),headY);
   if(i===0&&walk&&stride>0){
@@ -1996,9 +2015,11 @@ const luoParade=(()=>{
    }
   }
   c.restore();
-  if(farewell){
+  if(leftWave||rightWave){
+   c.save();
+   if(rightWave){c.translate(32,0);c.scale(-1,1)}
    const palmX=[6,4,3,4,6,7][waveFrame];
-   const palmY=y-[6,5,3,5,6,7][waveFrame];
+   const palmY=y-[6,5,3,5,6,7][waveFrame]-(saluting?2:0);
    const sleeve=(x,v)=>stamp(['.KK.','KhhK','KhhK','.KK.'],x,v,{h:f.coat});
    sleeve(9,y);sleeve(7,y-1);
    for(let j=0;j<4;j++){
@@ -2007,11 +2028,12 @@ const luoParade=(()=>{
     sleeve(x,v)
    }
    stamp(['.KKK.','KWWWK','KWWWK','KCCCK','.KKK.'],palmX-1,palmY-2);
-   const accent=dark?'y':'O';
+   const accent=saluting&&welcoming?(dark?'I':'B'):(dark?'y':'O');
    px(palmX-2,palmY-4,1,2,accent);
-   px(palmX-4,palmY-2,2,1,accent)
+   px(palmX-4,palmY-2,2,1,accent);
+   c.restore()
   }
-  if(i===3&&!reaching&&!toppled&&!open){
+  if(i===3&&!reaching&&!toppled&&!open&&!rightWave){
    const h=y-5-wave;
    px(24,h+3,1,8,'H');stamp(particles.spark,22,h-1)
   }
@@ -2083,12 +2105,14 @@ const luoParade=(()=>{
   renderLane(now)
  }
  function renderLane(now){
+  if(salute&&clock-salute.start>=2300)salute=null;
   if(falling&&clock-falling.at>=2700)falling=null;
   // The animal follows the rear slot independently of character order.
   const petX=animalX();
   const last=scenery.relative(Math.min(baseX(0),petX),distance).dx;
   if(!paused&&!pick&&!petDrag&&!crossing&&!falling&&!napRider&&clock>=nextFall&&lastPet!==null&&lastPet<22&&last>=22){
-   falling={at:clock,i:turn};nextFall=clock+fallCooldownMs;turn=(turn+friends.length-1)%friends.length
+   const count=friends.length-Number(friends.at(-1).id===5);
+   falling={at:clock,i:turn%count};nextFall=clock+fallCooldownMs;turn=(falling.i+count-1)%count
   }
   lastPet=last;
   const age=falling?(clock-falling.at)/1000:-1;
@@ -2113,7 +2137,8 @@ const luoParade=(()=>{
    const base=baseX(i);
    const {dx}=scenery.relative(base,distance);
    f.dx=dx;
-   const role=falling?i-falling.i:9;
+   const flyingLead=f.id===5&&i===friends.length-1&&rider!==f;
+   const role=falling&&!flyingLead?i-falling.i:9;
    const approaching=Math.abs(role)===1;
    const shift=role===0?-lag*unit:approaching?close*(-role*(gap-21*unit)-lag*unit):0;
    const x=Math.round(base-hit/2+shift);
@@ -2156,6 +2181,7 @@ const luoParade=(()=>{
  }
  return {
   overPet,
+  waveAt,
   napSpot(){
    if(!active||!width||!seatHeight||rider||crossing||petDrag||pick||falling)return null;
    const box=lane.getBoundingClientRect();
@@ -2454,6 +2480,7 @@ function makeExperienceArt(c){
  let trip=null;
  function wake(){
   if(trip){
+   if(trip.phase==='ride')luoParade.waveAt('goodbye',x);
    luoParade.restOnPet(false);
    trip=null;flight=null;ledge=null;dirty=true;
    delete button.dataset.trip
@@ -2643,7 +2670,7 @@ function makeExperienceArt(c){
  const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
  const half=()=>boxW/2+3;
  function label(){
-  const hint=tr('Drag onto a paper, an experience or the animal. Click the photo to return.','拖到论文、经历或动物上，点击头像召回。');
+  const hint=tr('Drag to the front to fly, or onto an animal to ride. Click the photo to return.','拖到队首乘火箭领队，拖到动物背上骑乘，点击头像召回。');
   button.setAttribute('aria-label',tr('Say hello to pixel Xiaolong','和像素晓龙打招呼'));
   button.title=hint;button.setAttribute('aria-description',hint+tr(' End: join team. Arrow keys: move.',' 按 End 加入队伍，方向键移动。'));
   recall.title=mode==='home'?'':tr('Return pixel Xiaolong to the portrait','点击头像召回像素分身');
@@ -2693,13 +2720,19 @@ function makeExperienceArt(c){
   button.style.transform='translate3d('+Math.round(x-boxW/2)+'px,'+Math.round(y-boxH+2)+'px,0) rotate('+angle.toFixed(1)+'deg) scale('+scale+')';
   button.toggleAttribute('data-flying',!!flight)
  }
- function changeMode(next,slot=0,mounted=false){
+ function changeMode(next,slot=0,mounted=false,welcome=true){
   endAct();wake();homeTime=0;
-  if(mode==='team')luoParade.leave();
+  if(mode==='team'){
+   if(next!=='held')luoParade.waveAt('goodbye');
+   luoParade.leave()
+  }
   mode=next;flight=null;ledge=null;last='';greeting=-Infinity;hoverUntil=0;dirty=true;
   button.dataset.mode=mode;delete button.dataset.flying;button.style.removeProperty('transform');button.style.removeProperty('z-index');button.style.removeProperty('height');
   recall.disabled=mode==='home';
-  if(mode==='team')luoParade.join(button,sprite,slot,mounted);
+  if(mode==='team'){
+   luoParade.join(button,sprite,slot,mounted);
+   if(welcome)luoParade.waveAt('welcome')
+  }
   else{
    if(sprite.width!==38){sprite.width=38;sprite.height=48}
    if(mode==='home'){portrait.append(button);heading=1}
@@ -2841,6 +2874,7 @@ function makeExperienceArt(c){
    x+=limit(dx,-dt*148,dt*148);pace+=dt*1.9;
    if(trip.elapsed>.7||Math.abs(dx)<3){
     trip.phase='approach';button.dataset.trip=trip.phase;
+    luoParade.waveAt('welcome',spot.x);
     leap({y:spot.y},spot.x);flight.toPet=true
    }
    return
@@ -2928,7 +2962,8 @@ function makeExperienceArt(c){
   if(!g.moved)return;
   releaseTargets();skipClick=true;lastTap=-Infinity;
   if(cancel){x=g.x;y=g.y}
-  changeMode(cancel?g.source:g.target,cancel?g.before:g.slot,cancel?g.wasMounted:g.mount);
+  if(!cancel&&g.source==='team'&&g.target!=='team')luoParade.waveAt('goodbye',g.x);
+  changeMode(cancel?g.source:g.target,cancel?g.before:g.slot,cancel?g.wasMounted:g.mount,!cancel&&g.source!=='team');
   if(mode==='walk'){
    if(!cancel&&g.entry)visit(g.entry);else landNear(x,y)
   }
