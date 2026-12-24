@@ -76,7 +76,12 @@ h2{font-size:clamp(38px,3.45vw,51px);letter-spacing:-.047em;line-height:1.1}
 #filters button{padding:7px 15px;font-size:14px;font-weight:500;color:var(--sub);border-radius:32px}
 #filters button:hover{background:var(--soft)}
 #filters button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
-#papers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+#papers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media(min-width:1101px){
+ #papers:has(article:nth-child(5)){grid-template-columns:repeat(6,minmax(0,1fr))}
+ #papers:has(article:nth-child(5)) article{grid-column:span 2}
+ #papers:has(article:nth-child(5)) article:nth-child(4){grid-column:2/span 2}
+}
 @media(min-width:1101px){#papers .info{padding:18px 19px 22px}#papers .cardTitle{font-size:clamp(20px,1.7vw,24px)}}
 article{position:relative;background:var(--panel);border-radius:18px;overflow:hidden;border:1px solid var(--rule);transition:transform .3s,box-shadow .3s;animation:enter .38s ease backwards}
 article:hover,article:focus-within{transform:translateY(-5px);box-shadow:0 12px 32px #23356613}
@@ -109,7 +114,7 @@ body:has(dialog[open]){overflow:hidden}
 .meta{gap:10px;color:var(--accent);font-size:14px;font-weight:600;margin-bottom:16px}
 #detail h2{font-size:35px;line-height:1.15;letter-spacing:-.035em}
 #detail h2[lang="zh-CN"]{font-size:clamp(23px,4vw,30px);letter-spacing:0;line-height:1.45}
-#detail .original{font-size:15px;color:var(--sub)}
+#detail .original{font-size:15px;color:var(--sub);overflow-wrap:anywhere}
 #detail p{margin-top:16px;line-height:1.7}
 #detail .authors{font-size:14px;color:var(--sub);border-bottom:1px solid var(--rule);padding-bottom:22px}
 .authors b{color:var(--ink)}
@@ -279,6 +284,15 @@ const papers=[
  url:'https://kns.cnki.net/kcms2/article/abstract?v=EGWHCHCdhfdH67Wf6d-g_Tqr3tp8BEb9fY7yl32hT6DLBpeuhk5h2gU_9Jnb8ywcjgYSe_8UIhm-aXvQdQof5gDFoDiWREphEzMO6l7ZUi_3bYnymN5zy0Y2R0v3nc07HoG-_y-TCQR1OQrACL1LAowUUUjY_sc1bKKFNKD3cSpE8n5ThmCkAg==',
  short:['How can health recommendations adapt as a person’s needs change?','健康信息推荐系统如何适应用户不断变化的需求？'],
  summary:['We mapped research themes in studies indexed by Web of Science and CNKI and compared five approaches to recommending health information. We examined how these systems can adapt to changing needs, protect privacy and explain why they recommend a particular resource.','我们分析了 Web of Science 核心合集和中国知网收录的文献，梳理个性化健康信息推荐的研究主题及其演变。综述比较了协同过滤、基于内容的推荐、深度学习、知识图谱和混合推荐五类方法，讨论了如何识别变化的健康需求、保护隐私，以及如何向用户解释推荐理由。']}
+ ,{name:'GNN + Transformer',venue:'Biomedical Data Science 2025',group:2,
+ key:'luo2025health',journal:'Biomedical Data Science',year:2025,volume:5,issue:2,pages:'35–40',
+ title:'Optimization of Health Recommendation Based on Graph Neural Network and Transformer',
+ titleCn:'基于图神经网络和 Transformer 的健康推荐优化',
+ authors:'Xiaolong Luo',authorsCn:'罗晓龙',doi:'10.47297/wspbdsWSP2752-630506.20250502',
+ url:'https://www.wsp-publishing.com/en/article/doi/10.47297/wspbdsWSP2752-630506.20250502',
+ pdf:'https://www.wsp-publishing.com/rc-pub/front/front-article/download/116696239/lowqualitypdf/Optimizkation%20of%20Health%20Recommendation%20Based%20on%20Graph%20Neural%20Network%20and%20Transformer.pdf',
+ short:['Can browsing order and shared interests improve health recommendations?','浏览顺序和共同兴趣能否帮助系统推荐更合适的健康信息？'],
+ summary:['I used a graph neural network to learn which health topics interest people with similar browsing histories. A Transformer tracks how each person’s interests change from one interaction to the next. On the HealthCare Dataset, the combined model outperformed the comparison methods on accuracy, recall, F1 and AUC.','我用图神经网络从用户与健康信息的交互图中提取共同偏好，再用 Transformer 分析浏览顺序，捕捉个人兴趣的变化。在 HealthCare Dataset 上，融合模型的准确率、召回率、F1 和 AUC 均高于对比方法。']}
 ];
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const root=document.documentElement, dialog=$('dialog');
@@ -334,16 +348,25 @@ async function copy(value){
 }
 function localized(p,field){return cn&&p[field+'Cn']||p[field]}
 function citation(p){
- if(p.journal)return ['@article{'+p.key+',','  title = {'+p.titleCn+'},','  author = {'+p.authorsCn.split('、').map(a=>'{'+a+'}').join(' and ')+'},','  journal = {'+p.journal+'},','  year = {'+p.year+'},','  volume = {'+p.volume+'},','  number = {'+p.issue+'},','  pages = {'+p.pages.replace('–','--')+'},','  language = {Chinese},','  url = {'+p.url+'}','}'].join('\n');
+ if(p.journal){
+  const chinese=p.journal==='图书馆研究';
+  const authors=chinese?p.authorsCn.split('、').map(a=>'{'+a+'}').join(' and '):p.authors.split(', ').join(' and ');
+  return ['@article{'+p.key+',','  title = {'+(chinese?p.titleCn:p.title)+'},','  author = {'+authors+'},',
+   '  journal = {'+p.journal+'},','  year = {'+p.year+'},','  volume = {'+p.volume+'},','  number = {'+p.issue+'},',
+   '  pages = {'+p.pages.replace('–','--')+'},','  language = {'+(chinese?'Chinese':'English')+'},',
+   ...(p.doi?['  doi = {'+p.doi+'},']:[]),'  url = {'+p.url+'}','}'].join('\n')
+ }
  return ['@misc{'+p.key+',','  title = {{'+p.title+'}},','  author = {'+p.authors.split(', ').join(' and ')+'},','  year = {2026},','  archivePrefix = {arXiv},','  eprint = {'+p.id+'},','  url = {https://arxiv.org/abs/'+p.id+'}','}'].join('\n')
 }
 function openPaper(k){
  const p=papers[k];
  const meta=localized(p,'venue')+(p.journal?' · '+p.volume+'('+p.issue+'), '+p.pages:' &nbsp; / &nbsp; '+p.name);
  const authors=localized(p,'authors').replace(/Xiaolong Luo|罗晓龙/,'<b>$&</b>');
- const original=p.titleCn&&!cn?'<p class="original" lang="zh-CN">'+p.titleCn+'</p>':'';
- const url=p.url||'https://arxiv.org/abs/'+p.id;
- const label=p.journal?tr('View on CNKI','知网原文'):tr('Read paper','论文原文');
+ const original=p.pdf
+  ?(cn?'<p class="original" lang="en">'+p.title+'</p>':'')+'<p class="original">DOI '+p.doi+'</p>'
+  :p.titleCn&&!cn?'<p class="original" lang="zh-CN">'+p.titleCn+'</p>':'';
+ const url=p.pdf||p.url||'https://arxiv.org/abs/'+p.id;
+ const label=p.pdf?tr('Read PDF','论文 PDF'):p.journal?tr('View on CNKI','知网原文'):tr('Read paper','论文原文');
  $('#detail').innerHTML='<div class="meta">'+meta+'</div><h2 id="paperTitle" lang="'+(cn&&p.titleCn?'zh-CN':'en')+'">'+localized(p,'title')+'</h2>'+original+'<p class="authors">'+authors+'</p><p>'+p.summary[+cn]+'</p><div class="actions"><a class="mainBtn" target="_blank" rel="noopener" href="'+url+'">'+label+icon('arrow')+'</a>'+(p.project?'<a target="_blank" rel="noopener" href="'+p.project+'">'+tr('Project','项目主页')+icon('arrow')+'</a>':'')+'<button id="cite">'+icon('copy')+tr('Copy BibTeX','复制 BibTeX')+'</button></div>';
  $('#cite').onclick=()=>copy(citation(p));
  dialog.showModal();dialog.scrollTop=0;
@@ -361,7 +384,7 @@ $$('#filters button').forEach((b,k)=>b.onclick=()=>{filter=k;render()});
 // Original vector covers. These illustrate concepts, without plotting empirical results.
 const {sin,cos,PI,exp,hypot}=Math;
 function art(k){
- const palettes=[['#edf3ff','#d4e4ff','#2558df'],['#faf3ff','#e2d9ff','#6e42cc'],['#fff7ee','#ffdec4','#db661b'],['#ebfaf6','#c0efe5','#087e74']];
+ const palettes=[['#edf3ff','#d4e4ff','#2558df'],['#faf3ff','#e2d9ff','#6e42cc'],['#fff7ee','#ffdec4','#db661b'],['#ebfaf6','#c0efe5','#087e74'],['#fff3f7','#f7d5e4','#be396d']];
  const [a,b,c]=palettes[k];let id='c'+k;
  let s='<svg aria-hidden="true" viewBox="0 0 424 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="'+id+'" x2="1" y2="1"><stop stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient></defs><rect width="424" height="200" fill="url(#'+id+')"/>';
  let seed=311,rand=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -386,6 +409,21 @@ function art(k){
    let x=i*11+2,y=135+sin(i*.47)*17+sin(i*.86)*10+rand()*24-i*2.45;
    line([x,Math.min(y,v)-rand()*18,x,Math.max(y,v)+rand()*14].join(' '),.87,1.2);
    line([x,v,x,y].join(' '),v>y?1:.48,6);v=y
+  }
+ }else if(k===4){
+  // Link a sequence of observations to a second row of graph nodes.
+  for(let i=0;i<15;i++){
+   const x=16+28*i;
+   for(let j=0;j<15;j++){
+    const v=.08+.64*exp(-Math.pow((j-i-3*sin(i*.65))/2.3,2));
+    line(x+' 149 C'+x+' 87 '+(16+28*j)+' 120 '+(16+28*j)+' 61',v,1.15)
+   }
+  }
+  for(let i=0;i<15;i++){
+   for(const y of [61,149]){
+    const x=16+28*i;
+    dot(x,y,10,.17);dot(x,y,6,1,'#fff');dot(x,y,4.6)
+   }
   }
  }else if(k===3){
   for(let j=0;j<22;j++){
@@ -481,7 +519,7 @@ function draw(){
     +18*sin(4*x+3*y+phase)+10*sin(6*y-2*x+2*phase)-14;
    return project(x*244,y*176,z)
   }
-  const marks=[[-.59,.39],[.30,-.31],[.84,.72],[-.60,-.72]];
+  const marks=[[-.59,.39],[.30,-.31],[.84,.72],[-.60,-.72],[.05,.52]];
   c.setLineDash([3,5]);
   for(const [x,y] of marks)line(surf(x,y),project(x*244,y*176,-70),blue,.44);
   c.setLineDash([]);
@@ -508,7 +546,7 @@ function draw(){
    c.fillStyle=blue;c.globalAlpha=.84;c.fill()
   }
   marks.forEach(([x,y],i)=>{
-   const p=surf(x,y),b=nodes[[0,2,1,3][i]];
+   const p=surf(x,y),b=nodes[[0,2,1,3,4][i]];
    b.style.left=(p[0]/6.8)+'%';b.style.top=(p[1]/4.25)+'%';
   })
  }else if(figure===1){
